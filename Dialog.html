@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <link rel="stylesheet" href="https://ssl.gstatic.com/docs/script/css/add-ons1.css">
+    <style>
+      .container { padding: 15px; }
+      .client-list { height: 280px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; margin-bottom: 15px; }
+      .log-area { height: 100px; overflow-y: auto; border: 1px solid #eee; background-color: #f8f9fa; padding: 10px; margin-top: 15px; font-size: 0.9em; white-space: pre-wrap; }
+      .date-select-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+      .block { margin-bottom: 10px; }
+      label { font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div id="main-content">
+        <div class="block">
+          <label>1. 取得対象クライアントを選択</label>
+          <div style="margin-top: 5px;">
+            <input type="checkbox" id="selectAll" onclick="toggleAll(this)">
+            <label for="selectAll">すべて選択 / 解除</label>
+          </div>
+          <div id="client-list-container" class="client-list"><p>読み込み中...</p></div>
+        </div>
+        <div class="block">
+          <label>2. 取得対象期間を選択 (作成日)</label>
+          <div class="date-select-container">
+            <select id="start-month"></select>
+            <span>～</span>
+            <select id="end-month"></select>
+          </div>
+        </div>
+        <button id="run-button" class="action" style="margin-top: 15px;" onclick="runScript()">実行</button>
+        <button id="cancel-button" onclick="google.script.host.close()">キャンセル</button>
+      </div>
+      <div id="log-content" style="display: none;">
+        <h4>処理中...</h4>
+        <div id="log-area" class="log-area"></div>
+        <button id="close-button" class="action" onclick="google.script.host.close()" style="display: none;">閉じる</button>
+      </div>
+    </div>
+    <script>
+      let logInterval;
+      document.addEventListener('DOMContentLoaded', function() {
+        populateDateSelectors();
+        google.script.run.withSuccessHandler(populateClientList).getClientList();
+      });
+      function populateClientList(clients) {
+        const container = document.getElementById('client-list-container');
+        container.innerHTML = '';
+        if (!clients || clients.length === 0) { container.innerHTML = '<p>Dashboardシートにクライアントが見つかりません。</p>'; return; }
+        clients.forEach((client, index) => {
+          const div = document.createElement('div');
+          div.innerHTML = `<input type="checkbox" name="clients" value="${client}" id="client${index}"><label for="client${index}"> ${client}</label>`;
+          container.appendChild(div);
+        });
+      }
+
+      function populateDateSelectors() {
+        const startSelect = document.getElementById('start-month');
+        const endSelect = document.getElementById('end-month');
+        const now = new Date();
+        const endYear = now.getFullYear() + 1;
+
+        // 開始年を2025年に固定
+        for (let y = 2025; y <= endYear; y++) {
+          for (let m = 0; m < 12; m++) {
+            const value = `${y}-${('0' + (m + 1)).slice(-2)}`;
+            const text = `${y}年${m + 1}月`;
+            const option = new Option(text, value);
+            startSelect.add(option.cloneNode(true));
+            endSelect.add(option);
+          }
+        }
+        
+        // デフォルト値を設定
+        const oneMonthAgo = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const startLimitDate = new Date(2025, 0, 1);
+        const defaultStartDate = (oneMonthAgo < startLimitDate) ? startLimitDate : oneMonthAgo;
+
+        startSelect.value = `${defaultStartDate.getFullYear()}-${('0' + (defaultStartDate.getMonth() + 1)).slice(-2)}`;
+        endSelect.value = `${now.getFullYear()}-${('0' + (now.getMonth() + 1)).slice(-2)}`;
+
+        // 現在が2025年より前の場合のフォールバック
+        if (!startSelect.value) {
+            startSelect.value = '2025-01';
+        }
+        if (!endSelect.value) {
+            endSelect.value = startSelect.value;
+        }
+      }
+
+      function toggleAll(source) { document.getElementsByName('clients').forEach(cb => cb.checked = source.checked); }
+      function runScript() {
+        const selectedClients = Array.from(document.querySelectorAll('input[name="clients"]:checked')).map(cb => cb.value);
+        if (selectedClients.length === 0) { alert('クライアントを1つ以上選択してください。'); return; }
+        document.getElementById('main-content').style.display = 'none';
+        document.getElementById('log-content').style.display = 'block';
+        const startValue = document.getElementById('start-month').value;
+        const endValue = document.getElementById('end-month').value;
+        const formObject = {
+          clients: selectedClients,
+          startDate: startValue + '-01',
+          endDate: new Date(new Date(endValue).getFullYear(), new Date(endValue).getMonth() + 1, 0).toISOString().split('T')[0]
+        };
+        logInterval = setInterval(getLog, 1000);
+        google.script.run.withSuccessHandler(onScriptSuccess).withFailureHandler(onFailure).fetchAndWriteBacklogTickets(formObject);
+      }
+      function getLog() { google.script.run.withSuccessHandler(updateLog).getExecutionLog(); }
+      function updateLog(logText) {
+        if (logText) {
+          const logArea = document.getElementById('log-area');
+          logArea.textContent = logText;
+          logArea.scrollTop = logArea.scrollHeight;
+        }
+      }
+      function onScriptSuccess() {
+        clearInterval(logInterval); getLog();
+        document.getElementById('close-button').style.display = 'inline-block';
+      }
+      function onFailure(error) {
+        clearInterval(logInterval);
+        document.getElementById('log-area').textContent += `\n\nエラー: ${error.message}`;
+        document.getElementById('close-button').style.display = 'inline-block';
+      }
+    </script>
+  </body>
+</html>

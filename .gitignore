@@ -1,0 +1,47 @@
+# 🚨 セキュリティ対応：機密情報を含むファイル
+# APIキー・認証情報
+*.key
+*.pem
+*.p12
+.env
+.env.*
+!.env.template
+!env.template
+secrets/
+credentials/
+api-keys.js
+config-private.js
+!config-private.template.js
+*-private.js
+!*-private.template.js
+*-secret.js
+!*-secret.template.js
+
+# Google Apps Script固有
+appsscript.json.local
+.clasp.json
+*.gs.backup
+
+# 開発環境
+.*sw*
+__pycache__/
+myappenv/*
+.DS_Store
+uwsgi.log
+node_modules/
+.cursor/
+
+# バックアップファイル（整理済み）
+backups/
+version_backup_*/
+*.bak
+
+# ログファイル
+*.log
+logs/
+
+# 一時ファイル
+*.tmp
+*.temp
+*.backup
+.cache/
