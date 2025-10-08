@@ -15,5 +15,9 @@ function onOpen(e) {
     .addItem('選択中シートのコメント取得', 'fetchCommentsForActiveSheet')
     .addSeparator()
     .addItem('ダッシュボード更新', 'updateDashboard')
+    .addSeparator()
+    .addSubMenu(SpreadsheetApp.getUi().createMenu('📊 リードタイム分析')
+      .addItem('リードタイム分析Dashboard作成', 'createAndUpdateLeadtimeDashboard')
+      .addItem('リードタイム分析レポート生成', 'generateLeadtimeReport'))
     .addToUi();
 }
