@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>素材URL管理</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 20px;
+      background-color: #f5f5f5;
+    }
+    
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    h2 {
+      color: #333;
+      text-align: center;
+      margin-bottom: 30px;
+      border-bottom: 2px solid #4285f4;
+      padding-bottom: 10px;
+    }
+    
+    .url-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 15px;
+      padding: 15px;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      background: #fafafa;
+    }
+    
+    .client-name {
+      min-width: 200px;
+      font-weight: bold;
+      color: #333;
+    }
+    
+    .url-input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      margin: 0 10px;
+    }
+    
+    .url-input:focus {
+      outline: none;
+      border-color: #4285f4;
+      box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.1);
+    }
+    
+    .button-container {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 30px;
+    }
+    
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      min-width: 120px;
+    }
+    
+    .btn-primary {
+      background: #4285f4;
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background: #3367d6;
+      transform: translateY(-2px);
+    }
+    
+    .btn-secondary {
+      background: #f1f3f4;
+      color: #5f6368;
+      border: 1px solid #dadce0;
+    }
+    
+    .btn-secondary:hover {
+      background: #e8eaed;
+    }
+    
+    .info-text {
+      text-align: center;
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+    
+    .status-message {
+      text-align: center;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+      display: none;
+    }
+    
+    .status-success {
+      background: #e8f5e8;
+      color: #2e7d32;
+      border: 1px solid #4caf50;
+    }
+    
+    .status-error {
+      background: #ffebee;
+      color: #c62828;
+      border: 1px solid #f44336;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>📁 素材URL管理</h2>
+    
+    <div class="info-text">
+      各クライアントのGoogleDriveのフォルダURLを設定・更新できます。
+    </div>
+    
+    <div id="status-message" class="status-message"></div>
+    
+    <div id="url-list">
+      <!-- URL設定項目がここに動的に追加されます -->
+    </div>
+    
+    <div class="button-container">
+      <button class="btn-primary" onclick="saveAllUrls()">すべて保存</button>
+      <button class="btn-secondary" onclick="cancelEdit()">キャンセル</button>
+    </div>
+  </div>
+
+  <script>
+    let urlMappings = {};
+    
+    // ページ読み込み時にURLマッピングを取得
+    window.onload = function() {
+      google.script.run
+        .withSuccessHandler(initializeUrlManager)
+        .withFailureHandler(showError)
+        .getGoogleDriveUrlMapping();
+    };
+    
+    function initializeUrlManager(mappings) {
+      urlMappings = mappings;
+      populateUrlList();
+    }
+    
+    function populateUrlList() {
+      const container = document.getElementById('url-list');
+      container.innerHTML = '';
+      
+      Object.keys(urlMappings).forEach(clientName => {
+        const urlItem = document.createElement('div');
+        urlItem.className = 'url-item';
+        urlItem.innerHTML = `
+          <div class="client-name">${clientName}</div>
+          <input type="url" class="url-input" id="url-${clientName}" 
+                 value="${urlMappings[clientName] || ''}" 
+                 placeholder="https://drive.google.com/drive/folders/...">
+        `;
+        container.appendChild(urlItem);
+      });
+    }
+    
+    function saveAllUrls() {
+      const updates = [];
+      
+      Object.keys(urlMappings).forEach(clientName => {
+        const input = document.getElementById(`url-${clientName}`);
+        const newUrl = input.value.trim();
+        
+        if (newUrl !== urlMappings[clientName]) {
+          updates.push({ clientName, newUrl });
+        }
+      });
+      
+      if (updates.length === 0) {
+        showStatus('変更はありません。', 'success');
+        return;
+      }
+      
+      // 各URLを順次更新
+      let completed = 0;
+      updates.forEach(update => {
+        google.script.run
+          .withSuccessHandler(() => {
+            completed++;
+            if (completed === updates.length) {
+              showStatus(`${updates.length}件のURLを更新しました。`, 'success');
+              // ダッシュボードを更新
+              google.script.run.updateDashboard();
+            }
+          })
+          .withFailureHandler(showError)
+          .updateGoogleDriveUrl(update.clientName, update.newUrl);
+      });
+    }
+    
+    function cancelEdit() {
+      google.script.host.close();
+    }
+    
+    function showStatus(message, type) {
+      const statusDiv = document.getElementById('status-message');
+      statusDiv.textContent = message;
+      statusDiv.className = `status-message status-${type}`;
+      statusDiv.style.display = 'block';
+      
+      setTimeout(() => {
+        statusDiv.style.display = 'none';
+      }, 3000);
+    }
+    
+    function showError(error) {
+      console.error('Error:', error);
+      showStatus('エラーが発生しました: ' + (error.message || error.toString()), 'error');
+    }
+  </script>
+</body>
+</html>
