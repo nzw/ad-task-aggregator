@@ -22,6 +22,7 @@ function createCustomMenu() {
     .addItem('選択中シートのコメント取得', 'fetchCommentsForActiveSheet')
     .addSeparator()
     .addItem('ダッシュボード更新', 'updateDashboard')
+    .addItem('素材URL管理', 'showGoogleDriveUrlManager')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('📊 リードタイム分析')
       .addItem('📈 全体分析Dashboard作成', 'createAndUpdateLeadtimeDashboard')
