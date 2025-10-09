@@ -132,6 +132,7 @@ function analyzeClientLeadtime(sheet, clientName) {
     const headers = data[0];
     const createdDateIndex = headers.indexOf('作成日');
     const updatedDateIndex = headers.indexOf('更新日');
+    const dueDateIndex = headers.indexOf('期限日');
     const statusIndex = headers.indexOf('ステータス');
     const assigneeIndex = headers.indexOf('担当者');
     
@@ -162,6 +163,7 @@ function analyzeClientLeadtime(sheet, clientName) {
 
       if (status === 'Closed' || status === 'Resolved') {
         completedCount++;
+        // 更新日を完了日として使用（最も確実で一貫性がある）
         const leadtime = Math.ceil((updatedDate - createdDate) / (1000 * 60 * 60 * 24));
         if (leadtime >= 0) { // 負の値は除外
           leadtimes.push(leadtime);
@@ -489,80 +491,3 @@ function setupLeadtimeConditionalFormatting(sheet) {
 /**
  * リードタイム分析の詳細レポートを生成します。
  */
-function generateLeadtimeReport() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const ui = SpreadsheetApp.getUi();
-  
-  try {
-    const leadtimeSheet = ss.getSheetByName(LEADTIME_DASHBOARD_SHEET_NAME);
-    if (!leadtimeSheet) {
-      ui.alert('リードタイム分析シートが見つかりません。先に「リードタイム分析Dashboard作成」を実行してください。');
-      return;
-    }
-
-    const data = leadtimeSheet.getDataRange().getValues();
-    if (data.length < 2) {
-      ui.alert('分析データがありません。');
-      return;
-    }
-
-    // 全体統計を計算
-    let totalCompleted = 0;
-    let totalIncomplete = 0;
-    let totalAverageLeadtime = 0;
-    let totalMedianLeadtime = 0;
-    let totalEfficiencyScore = 0;
-    let totalStabilityScore = 0;
-    let validClients = 0;
-
-    for (let i = 1; i < data.length; i++) {
-      const row = data[i];
-      totalCompleted += row[11] || 0; // 完了件数
-      totalIncomplete += row[12] || 0; // 未完了件数
-      if (row[5] > 0) { // 平均リードタイム
-        totalAverageLeadtime += row[5];
-        totalMedianLeadtime += row[6] || 0; // 中央値
-        totalEfficiencyScore += row[19] || 0; // 効率性スコア
-        totalStabilityScore += row[20] || 0; // 安定性スコア
-        validClients++;
-      }
-    }
-
-    const overallAverage = validClients > 0 ? Math.round(totalAverageLeadtime / validClients * 10) / 10 : 0;
-    const overallMedian = validClients > 0 ? Math.round(totalMedianLeadtime / validClients * 10) / 10 : 0;
-    const overallEfficiency = validClients > 0 ? Math.round(totalEfficiencyScore / validClients) : 0;
-    const overallStability = validClients > 0 ? Math.round(totalStabilityScore / validClients) : 0;
-    const totalTickets = totalCompleted + totalIncomplete;
-    const overallCompletionRate = totalTickets > 0 ? Math.round((totalCompleted / totalTickets) * 100 * 10) / 10 : 0;
-
-    // レポートメッセージを作成
-    const reportMessage = `
-📊 リードタイム分析レポート
-
-📈 全体統計:
-• 完了チケット数: ${totalCompleted}件
-• 未完了チケット数: ${totalIncomplete}件
-• 全体完了率: ${overallCompletionRate}%
-• 全体平均リードタイム: ${overallAverage}日
-• 全体中央値リードタイム: ${overallMedian}日
-• 全体効率性スコア: ${overallEfficiency}点
-• 全体安定性スコア: ${overallStability}点
-• 分析対象クライアント数: ${validClients}社
-
-📋 詳細は「${LEADTIME_DASHBOARD_SHEET_NAME}」シートをご確認ください。
-
-💡 改善提案:
-• 平均リードタイムが15日以上のクライアントは要改善
-• 完了率が70%未満のクライアントは優先対応
-• 効率性スコアが60点未満のクライアントはプロセス見直し
-• 安定性スコアが60点未満のクライアントは品質管理強化
-• リードタイム分布で1-7日の割合を増やすことを推奨
-    `;
-
-    ui.alert('リードタイム分析レポート', reportMessage, ui.ButtonSet.OK);
-
-  } catch (e) {
-    Logger.log('Leadtime Report Error: ' + e.toString());
-    ui.alert(`レポート生成エラー: ${e.message}`);
-  }
-}

@@ -7,6 +7,13 @@
  * @param {object} e - イベントオブジェクト
  */
 function onOpen(e) {
+  createCustomMenu();
+}
+
+/**
+ * カスタムメニューを作成します。
+ */
+function createCustomMenu() {
   SpreadsheetApp.getUi()
     .createMenu('Backlog連携')
     .addItem('チケットデータ取得（差分更新）', 'showDataRetrievalDialog')
@@ -17,7 +24,8 @@ function onOpen(e) {
     .addItem('ダッシュボード更新', 'updateDashboard')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('📊 リードタイム分析')
-      .addItem('リードタイム分析Dashboard作成', 'createAndUpdateLeadtimeDashboard')
-      .addItem('リードタイム分析レポート生成', 'generateLeadtimeReport'))
+      .addItem('📈 全体分析Dashboard作成', 'createAndUpdateLeadtimeDashboard')
+      .addItem('📊 推移分析作成', 'createAndUpdateTrendAnalysis')
+      .addItem('👥 クライアント別週毎分析作成', 'createAndUpdateClientWeeklyAnalysisWithDialog'))
     .addToUi();
 }
