@@ -72,8 +72,8 @@ function updateDashboard() {
  * @param {string[]} sortedMonths - ソート済みの完了月（YYYY/MM）の配列。
  */
 function writeToDashboard_revised(sheet, clientAggregation, sortedMonths) {
-  const WRITE_START_COL = 7; // G列
-  const WRITE_END_COL = 21; // U列
+  const WRITE_START_COL = 8; // H列（
+  const WRITE_END_COL = 22; // V列
   const NUM_COLUMNS = WRITE_END_COL - WRITE_START_COL + 1;
 
   const allClientNames = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
@@ -90,6 +90,20 @@ function writeToDashboard_revised(sheet, clientAggregation, sortedMonths) {
     SpreadsheetApp.getUi().alert('DashboardシートにA列が`AD_`で始まる行が見つかりませんでした。');
     return;
   }
+  
+  // F列に素材URLのヘッダーを設定
+  sheet.getRange(1, 6).setValue('素材URL');
+  sheet.getRange(1, 6).setFontWeight('bold');
+  
+  // G列にAI活用有無のヘッダーを設定
+  sheet.getRange(1, 7).setValue('AI活用有無');
+  sheet.getRange(1, 7).setFontWeight('bold');
+  
+  // F列にGoogleDriveのURLを設定
+  setGoogleDriveUrls(sheet, clientList, targetRows);
+  
+  // G列にAI活用有無のデータを設定
+  setAiUsageData(sheet, clientList, targetRows);
   
   targetRows.forEach(rowIndex => {
     sheet.getRange(rowIndex, WRITE_START_COL, 1, NUM_COLUMNS).clearContent();
@@ -126,7 +140,7 @@ function writeToDashboard_revised(sheet, clientAggregation, sortedMonths) {
   
   sheet.clearConditionalFormatRules();
   const colors = ['#fff8e1', '#ffecb3', '#ffd54f', '#ffb300', '#ff8f00'];
-  const targetRanges = targetRows.map(rowIndex => `G${rowIndex}:U${rowIndex}`); // F:T -> G:U に変更
+  const targetRanges = targetRows.map(rowIndex => `H${rowIndex}:V${rowIndex}`); // H:V に変更（F列に素材URL、G列にAI活用有無を追加）
   const rules = [
     SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThanOrEqualTo(31).setBackground(colors[4]).setRanges(targetRanges.map(r => sheet.getRange(r))).build(),
     SpreadsheetApp.newConditionalFormatRule().whenNumberBetween(21, 30).setBackground(colors[3]).setRanges(targetRanges.map(r => sheet.getRange(r))).build(),
@@ -135,4 +149,115 @@ function writeToDashboard_revised(sheet, clientAggregation, sortedMonths) {
     SpreadsheetApp.newConditionalFormatRule().whenNumberBetween(1, 5).setBackground(colors[0]).setRanges(targetRanges.map(r => sheet.getRange(r))).build()
   ];
   sheet.setConditionalFormatRules(rules);
+}
+
+/**
+ * クライアントごとのGoogleDriveのURLマッピングを取得します。
+ * @return {object} クライアント名とURLのマッピング
+ */
+function getGoogleDriveUrlMapping() {
+  return {
+    'AD_SUNSTAR': 'https://drive.google.com/drive/folders/1mBWwA20vihctWbjh4kXCTWZsMl_Q3Df_',
+    'AD_コインムスメ': 'https://drive.google.com/drive/folders/1example_folder_id_coinmusume',
+    'AD_サジーワン': 'https://drive.google.com/drive/folders/1example_folder_id_sajione',
+    'AD_ウェルビーナス': 'https://drive.google.com/drive/folders/1example_folder_id_wellvenus',
+    'AD_鈴木ハーブ研究所': 'https://drive.google.com/drive/folders/1example_folder_id_suzukiherb',
+    'AD_TeN': 'https://drive.google.com/drive/folders/1example_folder_id_ten',
+    'AD_ミツカン（ZENB）': 'https://drive.google.com/drive/folders/1example_folder_id_zenb',
+    'AD_ニチレイフーズ': 'https://drive.google.com/drive/folders/1example_folder_id_nichireifoods',
+    'AD_Brooks': 'https://drive.google.com/drive/folders/1example_folder_id_brooks',
+    'AD_ユーコープ': 'https://drive.google.com/drive/folders/1example_folder_id_ucoop',
+    'AD_タマホーム': 'https://drive.google.com/drive/folders/1example_folder_id_tamahome',
+    'AD_Oisix': 'https://drive.google.com/drive/folders/1example_folder_id_oisix'
+  };
+}
+
+/**
+ * F列にGoogleDriveのURLを設定します。
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet - 対象シート
+ * @param {Array} clientList - クライアント名の配列
+ * @param {Array} targetRows - 対象行の配列
+ */
+function setGoogleDriveUrls(sheet, clientList, targetRows) {
+  const googleDriveUrls = getGoogleDriveUrlMapping();
+  
+  clientList.forEach((clientName, index) => {
+    const targetRowIndex = targetRows[index];
+    const url = googleDriveUrls[clientName] || '';
+    
+    if (url) {
+      // GoogleDriveのURLを設定（F列 = 6列目）
+      sheet.getRange(targetRowIndex, 6).setValue(url);
+      sheet.getRange(targetRowIndex, 6).setFontColor('#1a73e8');
+      sheet.getRange(targetRowIndex, 6).setFontStyle('underline');
+    } else {
+      // URLが設定されていない場合は空文字を設定
+      sheet.getRange(targetRowIndex, 6).setValue('');
+    }
+  });
+}
+
+/**
+ * G列にAI活用有無のデータを設定します。
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet - 対象シート
+ * @param {Array} clientList - クライアント名の配列
+ * @param {Array} targetRows - 対象行の配列
+ */
+function setAiUsageData(sheet, clientList, targetRows) {
+  // クライアントごとのAI活用有無のマッピング
+  const aiUsageMapping = {
+    'AD_SUNSTAR': 'AI活用配信可',
+    'AD_コインムスメ': '',
+    'AD_サジーワン': '',
+    'AD_ウェルビーナス': '',
+    'AD_鈴木ハーブ研究所': '',
+    'AD_TeN': '',
+    'AD_ミツカン（ZENB）': 'AI活用配信可',
+    'AD_ニチレイフーズ': '',
+    'AD_Brooks': '',
+    'AD_ユーコープ': '',
+    'AD_タマホーム': '',
+    'AD_Oisix': ''
+  };
+  
+  clientList.forEach((clientName, index) => {
+    const targetRowIndex = targetRows[index];
+    const aiUsage = aiUsageMapping[clientName] || '';
+    
+    // G列（7列目）にAI活用有無を設定
+    sheet.getRange(targetRowIndex, 7).setValue(aiUsage);
+  });
+}
+
+/**
+ * 指定されたクライアントのGoogleDriveのURLを更新します。
+ * @param {string} clientName - クライアント名
+ * @param {string} newUrl - 新しいGoogleDriveのURL
+ */
+function updateGoogleDriveUrl(clientName, newUrl) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const dashboardSheet = ss.getSheetByName(DASHBOARD_SHEET_NAME);
+  if (!dashboardSheet) return;
+  
+  const data = dashboardSheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][0] === clientName) {
+      // F列（6列目）にURLを設定
+      dashboardSheet.getRange(i + 1, 6).setValue(newUrl);
+      dashboardSheet.getRange(i + 1, 6).setFontColor('#1a73e8');
+      dashboardSheet.getRange(i + 1, 6).setFontStyle('underline');
+      break;
+    }
+  }
+}
+
+/**
+ * GoogleDriveのURL管理ダイアログを表示します。
+ */
+function showGoogleDriveUrlManager() {
+  const html = HtmlService.createHtmlOutputFromFile('GoogleDriveUrlManager')
+    .setWidth(600)
+    .setHeight(500)
+    .setTitle('素材URL管理');
+  SpreadsheetApp.getUi().showModalDialog(html, 'GoogleDriveのURL管理');
 }

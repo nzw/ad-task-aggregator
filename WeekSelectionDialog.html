@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>集計期間選択</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 20px;
+      background-color: #f5f5f5;
+    }
+    
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    h2 {
+      color: #333;
+      text-align: center;
+      margin-bottom: 30px;
+      border-bottom: 2px solid #4285f4;
+      padding-bottom: 10px;
+    }
+    
+    .period-display {
+      background: #e8f0fe;
+      border: 2px solid #4285f4;
+      border-radius: 8px;
+      padding: 20px;
+      margin: 20px 0;
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      color: #1a73e8;
+    }
+    
+    .select-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      margin: 30px 0;
+      flex-wrap: wrap;
+    }
+    
+    select {
+      padding: 12px 16px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+      background: white;
+      min-width: 150px;
+      transition: border-color 0.3s;
+    }
+    
+    select:focus {
+      outline: none;
+      border-color: #4285f4;
+      box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.1);
+    }
+    
+    .separator {
+      font-size: 20px;
+      font-weight: bold;
+      color: #666;
+    }
+    
+    .button-container {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 30px;
+    }
+    
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      min-width: 120px;
+    }
+    
+    .btn-primary {
+      background: #4285f4;
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background: #3367d6;
+      transform: translateY(-2px);
+    }
+    
+    .btn-secondary {
+      background: #f1f3f4;
+      color: #5f6368;
+      border: 1px solid #dadce0;
+    }
+    
+    .btn-secondary:hover {
+      background: #e8eaed;
+    }
+    
+    .info-text {
+      text-align: center;
+      color: #666;
+      font-size: 14px;
+      margin-top: 20px;
+    }
+    
+    
+    .fixed-end-week {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      background: #f8f9fa;
+      min-width: 150px;
+    }
+    
+    .end-week-display {
+      font-size: 16px;
+      font-weight: bold;
+      color: #1a73e8;
+    }
+    
+    .end-week-note {
+      color: #666;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>📊 集計期間選択</h2>
+    
+    <div class="period-display">
+      集計期間：[ <span id="startWeekDisplay">選択してください</span> ] 〜 [ <span id="endWeekDisplay">現在週の1週前</span> ]
+    </div>
+    
+    <div class="select-container">
+      <select id="startWeekSelect" onchange="updateDisplay()">
+        <option value="">開始週を選択</option>
+      </select>
+      
+      <span class="separator">〜</span>
+      
+      <div class="fixed-end-week">
+        <span id="fixedEndWeekDisplay" class="end-week-display">現在週の1週前</span>
+        <small class="end-week-note">（自動計算）</small>
+      </div>
+    </div>
+    
+    <div class="button-container">
+      <button class="btn-primary" onclick="confirmSelection()">分析実行</button>
+      <button class="btn-secondary" onclick="cancelSelection()">キャンセル</button>
+    </div>
+    
+  </div>
+
+  <script>
+    let availableWeeks = [];
+    let defaultStartWeek = '';
+    let defaultEndWeek = '';
+    
+    // ページ読み込み時に初期化
+    window.onload = function() {
+      // データを取得（Google Apps Scriptから渡される）
+      google.script.run
+        .withSuccessHandler(initializeDialog)
+        .withFailureHandler(showError)
+        .getWeekSelectionData();
+    };
+    
+    function initializeDialog(data) {
+      console.log('initializeDialog called with data:', data);
+      
+      availableWeeks = data.weeks;
+      defaultStartWeek = data.defaultStart;
+      defaultEndWeek = data.defaultEnd;
+      
+      console.log('Initialized with:', { 
+        availableWeeks: availableWeeks.length, 
+        defaultStartWeek, 
+        defaultEndWeek 
+      });
+      
+      populateSelects();
+      setDefaultValues();
+      
+      // 初期表示を更新
+      document.getElementById('startWeekDisplay').textContent = defaultStartWeek;
+      document.getElementById('endWeekDisplay').textContent = '現在週の1週前';
+      document.getElementById('fixedEndWeekDisplay').textContent = '現在週の1週前';
+    }
+    
+    function populateSelects() {
+      const startSelect = document.getElementById('startWeekSelect');
+      
+      // 開始週の選択肢を追加
+      availableWeeks.forEach((week, index) => {
+        const option = document.createElement('option');
+        option.value = week;
+        option.textContent = week;
+        startSelect.appendChild(option);
+      });
+    }
+    
+    function setDefaultValues() {
+      document.getElementById('startWeekSelect').value = defaultStartWeek;
+    }
+    
+    function updateDisplay() {
+      const startWeek = document.getElementById('startWeekSelect').value;
+      
+      document.getElementById('startWeekDisplay').textContent = startWeek || '選択してください';
+      document.getElementById('endWeekDisplay').textContent = '現在週の1週前';
+      document.getElementById('fixedEndWeekDisplay').textContent = '現在週の1週前';
+    }
+    
+    
+    function confirmSelection() {
+      const startWeek = document.getElementById('startWeekSelect').value;
+      const endWeek = defaultEndWeek; // 自動計算された終了週を使用
+      
+      console.log('confirmSelection called with:', { startWeek, endWeek });
+      
+      if (!startWeek) {
+        alert('開始週を選択してください。');
+        return;
+      }
+      
+      // 開始週が終了週より後でないかチェック
+      const startIndex = availableWeeks.indexOf(startWeek);
+      const endIndex = availableWeeks.indexOf(endWeek);
+      
+      console.log('Week indices:', { startIndex, endIndex });
+      
+      if (startIndex > endIndex) {
+        alert('開始週は終了週より前の週を選択してください。');
+        return;
+      }
+      
+      console.log('Calling processWeekSelection...');
+      
+      // Google Apps Scriptに結果を返す
+      google.script.run
+        .withSuccessHandler(() => {
+          console.log('processWeekSelection completed successfully');
+          google.script.host.close();
+        })
+        .withFailureHandler(showError)
+        .processWeekSelection(startWeek, endWeek);
+    }
+    
+    function cancelSelection() {
+      google.script.host.close();
+    }
+    
+    function showError(error) {
+      console.error('Error details:', error);
+      alert('エラーが発生しました: ' + (error.message || error.toString()));
+    }
+  </script>
+</body>
+</html>
