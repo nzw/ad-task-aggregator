@@ -135,7 +135,7 @@ function getDriveClients() {
     
     for (let i = 1; i < data.length; i++) {
       const clientName = data[i][0]; // A列
-      const driveUrl = data[i][5];   // F列（素材URL）
+      const driveUrl = data[i][4];   // E列（素材URL）※E列（URL）削除により移動
       
       if (clientName && clientName.startsWith('AD_') && driveUrl) {
         // 対応するDriveシートのステータス情報を確認
@@ -595,7 +595,7 @@ function getSpecificFolderStructure(clientName, targetPath) {
     
     for (let i = 1; i < data.length; i++) {
       if (data[i][0] === clientName) {
-        clientUrl = data[i][5]; // F列（素材URL）
+        clientUrl = data[i][4]; // E列（素材URL）※E列（URL）削除により移動
         break;
       }
     }
@@ -747,7 +747,7 @@ function resumeClientProcessing(clientName) {
     
     for (let i = 1; i < data.length; i++) {
       if (data[i][0] === clientName) {
-        clientUrl = data[i][5]; // F列（素材URL）
+        clientUrl = data[i][4]; // E列（素材URL）※E列（URL）削除により移動
         break;
       }
     }
@@ -933,7 +933,7 @@ function createErrorRow(folderId, currentPath, currentDepth, errorMessage) {
  * @return {Array} フォルダ行のデータ
  */
 function createFolderRow(folderName, folderId, url, createdDate, lastUpdated, ownerEmail, parentId, description, fullPath, currentDepth) {
-  const row = new Array(36).fill('');
+  const row = new Array(26).fill('');  // Z列まで（26列）
   
   // 階層に応じて名前を配置
   if (currentDepth < 15) {
@@ -951,7 +951,7 @@ function createFolderRow(folderName, folderId, url, createdDate, lastUpdated, ow
   row[22] = url;
   row[23] = parentId;
   row[24] = description;
-  row[34] = fullPath;
+  row[25] = fullPath;  // Z列（26列目、0ベースで25）
   
   return row;
 }
@@ -973,7 +973,7 @@ function createFolderRow(folderName, folderId, url, createdDate, lastUpdated, ow
  * @return {Array} ファイル行のデータ
  */
 function createFileRow(fileName, fileId, url, createdDate, lastUpdated, ownerEmail, size, mimeType, parentId, description, fullPath, currentDepth) {
-  const row = new Array(36).fill('');
+  const row = new Array(26).fill('');  // Z列まで（26列）
   
   // 階層に応じて名前を配置
   if (currentDepth < 15) {
@@ -991,7 +991,7 @@ function createFileRow(fileName, fileId, url, createdDate, lastUpdated, ownerEma
   row[22] = url;
   row[23] = parentId;
   row[24] = description;
-  row[34] = fullPath;
+  row[25] = fullPath;  // Z列（26列目、0ベースで25）
   
   return row;
 }
@@ -1885,6 +1885,16 @@ function updateDriveDashboard() {
   const ui = SpreadsheetApp.getUi();
   
   try {
+    // 既存のConfigシートを削除して再作成
+    const existingConfigSheet = ss.getSheetByName(CONFIG_SHEET_NAME);
+    if (existingConfigSheet) {
+      ss.deleteSheet(existingConfigSheet);
+    }
+    
+    // 新しいConfigシートを作成
+    const configSheet = ss.insertSheet(CONFIG_SHEET_NAME);
+    setupConfigSheet(configSheet);
+    
     // Configシートから設定を取得
     const config = getConfigSettings();
     if (!config || config.length === 0) {
@@ -1905,21 +1915,28 @@ function updateDriveDashboard() {
     // ダッシュボードシートを取得
     const dashboardSheet = ss.getSheetByName(DRIVE_DASHBOARD_SHEET_NAME);
     if (!dashboardSheet) {
+      Logger.log(`Dashboard sheet "${DRIVE_DASHBOARD_SHEET_NAME}" not found`);
       ui.alert('Dashboard_driveシートが見つかりません。');
       return;
     }
     
+    Logger.log(`Dashboard sheet found: ${dashboardSheet.getName()}, rows: ${dashboardSheet.getLastRow()}, cols: ${dashboardSheet.getLastColumn()}`);
+    
     // 各設定ルールについて処理
     config.forEach((rule, index) => {
+      Logger.log(`処理中 (${index + 1}/${config.length}): ${rule.headerName}`);
       ss.toast(`処理中 (${index + 1}/${config.length}): ${rule.headerName}`, '進行状況', 3);
       
       // ファイル数を集計
       const fileCounts = aggregateFileCounts(rule);
+      Logger.log(`集計結果: ${JSON.stringify(fileCounts)}`);
       
       // ダッシュボードに書き込み
       writeFileCountsToDashboard(dashboardSheet, fileCounts, rule);
+      Logger.log(`ダッシュボード書き込み完了: ${rule.headerName}`);
     });
     
+    Logger.log('ファイル数ダッシュボードの更新が完了しました');
     ss.toast('ファイル数ダッシュボードの更新が完了しました', '完了', 5);
     
   } catch (e) {
@@ -1975,12 +1992,12 @@ function setupConfigSheet(sheet) {
   
   // サンプル設定を追加
   const sampleData = [
-    ['集計対象ディレクトリパス', '/クリエイティブ/画像/'],
-    ['ダッシュボードのヘッダー名', '画像'],
-    ['集計基準日', '作成日'],
+    ['集計対象ディレクトリパス', '/03.素材/'],
+    ['ダッシュボードのヘッダー名', '素材ファイル数'],
+    ['集計基準日', '最終更新日'],
     ['', ''],
-    ['集計対象ディレクトリパス', '/レポート/'],
-    ['ダッシュボードのヘッダー名', 'レポート'],
+    ['集計対象ディレクトリパス', '/04.制作データ/'],
+    ['ダッシュボードのヘッダー名', '制作データファイル数'],
     ['集計基準日', '最終更新日']
   ];
   
@@ -2039,16 +2056,22 @@ function aggregateFileCounts(rule) {
   const sheets = ss.getSheets();
   const fileCounts = {};
   
+  Logger.log(`Total sheets found: ${sheets.length}`);
   sheets.forEach(sheet => {
+    Logger.log(`Checking sheet: ${sheet.getName()}`);
     if (sheet.getName().endsWith('_Drive')) {
       const clientName = sheet.getName().replace('_Drive', '');
+      Logger.log(`Processing Drive sheet: ${sheet.getName()}, clientName: ${clientName}`);
       fileCounts[clientName] = {};
       
       try {
         const data = sheet.getDataRange().getValues();
-        const fullPathIndex = 24; // Z列（0ベース）
-        const createdDateIndex = 6; // G列
-        const lastUpdatedIndex = 7; // H列
+        const fullPathIndex = 25; // Z列（26列目、0ベースで25）
+        const createdDateIndex = 16; // Q列（17列目、0ベースで16）
+        const lastUpdatedIndex = 17; // R列（18列目、0ベースで17）
+        
+        let processedCount = 0;
+        let matchedCount = 0;
         
         for (let i = 2; i < data.length; i++) {
           const row = data[i];
@@ -2056,20 +2079,32 @@ function aggregateFileCounts(rule) {
           const createdDate = row[createdDateIndex];
           const lastUpdated = row[lastUpdatedIndex];
           
+          processedCount++;
+          
           if (fullPath && fullPath.includes(rule.directoryPath)) {
+            matchedCount++;
             const targetDate = rule.dateCriteria === '作成日' ? createdDate : lastUpdated;
             
             if (targetDate) {
               const date = new Date(targetDate);
-              const yearMonth = `${date.getFullYear()}/${('0' + (date.getMonth() + 1)).slice(-2)}`;
               
-              if (!fileCounts[clientName][yearMonth]) {
-                fileCounts[clientName][yearMonth] = 0;
+              // 2025年1月以降のデータのみ集計
+              const cutoffDate = new Date('2025-01-01');
+              if (date >= cutoffDate) {
+                const yearMonth = `${date.getFullYear()}/${('0' + (date.getMonth() + 1)).slice(-2)}`;
+                
+                if (!fileCounts[clientName][yearMonth]) {
+                  fileCounts[clientName][yearMonth] = 0;
+                }
+                fileCounts[clientName][yearMonth]++;
+                
+                Logger.log(`${clientName}: ${fullPath} - ${yearMonth} (${targetDate})`);
               }
-              fileCounts[clientName][yearMonth]++;
             }
           }
         }
+        
+        Logger.log(`${clientName}: 処理件数 ${processedCount}, マッチ件数 ${matchedCount}`);
       } catch (e) {
         Logger.log(`Error processing sheet ${sheet.getName()}: ${e.toString()}`);
       }
@@ -2094,14 +2129,19 @@ function writeFileCountsToDashboard(dashboardSheet, fileCounts, rule) {
     });
     const sortedMonths = Array.from(allMonths).sort();
     
-    if (sortedMonths.length === 0) return;
+    Logger.log(`All months found: ${JSON.stringify(sortedMonths)}`);
+    Logger.log(`File counts data: ${JSON.stringify(fileCounts)}`);
     
-    // ヘッダーを作成
-    const headers = sortedMonths.map(month => `${rule.headerName}_${month}`);
+    if (sortedMonths.length === 0) {
+      Logger.log('No months found, returning early');
+      return;
+    }
     
-    // 既存の列を確認して適切な位置に挿入
-    const lastCol = dashboardSheet.getLastColumn();
-    const startCol = lastCol + 1;
+    // ヘッダーを作成（完了(YYYY/MM)形式）
+    const headers = sortedMonths.map(month => `完了(${month})`);
+    
+    // G列（7列目）から開始 ※E列（URL）削除により移動
+    const startCol = 7;
     
     // ヘッダーを設定
     dashboardSheet.getRange(1, startCol, 1, headers.length).setValues([headers]);
@@ -2110,13 +2150,57 @@ function writeFileCountsToDashboard(dashboardSheet, fileCounts, rule) {
     
     // クライアントデータを取得
     const clientData = dashboardSheet.getRange(2, 1, dashboardSheet.getLastRow() - 1, 1).getValues();
+    Logger.log(`Dashboard client data: ${JSON.stringify(clientData)}`);
+    
+    // 現在の日時を取得
+    const now = new Date();
+    const currentDateTime = `${now.getFullYear()}/${('0' + (now.getMonth() + 1)).slice(-2)}/${('0' + now.getDate()).slice(-2)} ${('0' + now.getHours()).slice(-2)}:${('0' + now.getMinutes()).slice(-2)}`;
+    
+    // G列以降の既存データをクリア
+    const lastCol = dashboardSheet.getLastColumn();
+    if (lastCol >= startCol) {
+      dashboardSheet.getRange(1, startCol, dashboardSheet.getLastRow(), lastCol - startCol + 1).clear();
+    }
     
     // 各クライアントのデータを書き込み
     clientData.forEach((clientRow, index) => {
       const clientName = clientRow[0];
       if (clientName && clientName.startsWith('AD_')) {
-        const rowData = sortedMonths.map(month => fileCounts[clientName] ? (fileCounts[clientName][month] || 0) : 0);
+        // D列（更新日時）を更新
+        dashboardSheet.getRange(index + 2, 4).setValue(currentDateTime);
+        
+        // クライアント名のマッチング（完全一致または部分一致）
+        Logger.log(`Looking for client: ${clientName}`);
+        Logger.log(`Available keys in fileCounts: ${JSON.stringify(Object.keys(fileCounts))}`);
+        
+        let matchedClientData = fileCounts[clientName];
+        if (!matchedClientData || Object.keys(matchedClientData).length === 0) {
+          // 部分一致で検索（より柔軟なマッチング）
+          const matchingKey = Object.keys(fileCounts).find(key => {
+            // アンダースコアを除去して比較
+            const cleanKey = key.replace(/^_+/, '').replace(/_+$/, '');
+            const cleanClientName = clientName.replace(/^_+/, '').replace(/_+$/, '');
+            return cleanKey === cleanClientName || key.includes(clientName) || clientName.includes(key);
+          });
+          
+          if (matchingKey && Object.keys(fileCounts[matchingKey]).length > 0) {
+            matchedClientData = fileCounts[matchingKey];
+            Logger.log(`Matched ${clientName} with ${matchingKey}`);
+            Logger.log(`Matched data: ${JSON.stringify(matchedClientData)}`);
+          } else {
+            Logger.log(`No match found for ${clientName}`);
+          }
+        } else {
+          Logger.log(`Direct match found for ${clientName}: ${JSON.stringify(matchedClientData)}`);
+        }
+        
+        // G列以降（ファイル数）を書き込み
+        const rowData = sortedMonths.map(month => matchedClientData ? (matchedClientData[month] || 0) : 0);
+        
+        Logger.log(`Writing to row ${index + 2}, column ${startCol}, data: ${JSON.stringify(rowData)}`);
         dashboardSheet.getRange(index + 2, startCol, 1, rowData.length).setValues([rowData]);
+        
+        Logger.log(`${clientName}: ${JSON.stringify(rowData)}`);
       }
     });
     

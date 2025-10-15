@@ -8,6 +8,11 @@
  */
 function onOpen(e) {
   createCustomMenu();
+  
+  // Gemini活用メニューを追加
+  if (typeof addGeminiUseCasesMenu === 'function') {
+    addGeminiUseCasesMenu();
+  }
 }
 
 /**

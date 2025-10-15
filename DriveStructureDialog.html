@@ -180,13 +180,13 @@
     }
     
     .btn-secondary {
-      background: #f1f3f4;
-      color: #5f6368;
-      border: 1px solid #dadce0;
+      background: #6c757d;
+      color: white;
     }
     
     .btn-secondary:hover {
-      background: #e8eaed;
+      background: #545b62;
+      transform: translateY(-2px);
     }
     
     .status-message {
@@ -270,6 +270,7 @@
       <h3>処理中...</h3>
       <div id="log-area" class="log-area"></div>
       <div class="button-container">
+        <button class="btn-secondary" id="continue-btn" onclick="continueProcessing()" style="display: none;">引き続き取得する</button>
         <button class="btn-primary" id="close-btn" onclick="closeDialog()" style="display: none;">閉じる</button>
       </div>
     </div>
@@ -401,6 +402,19 @@
       google.script.host.close();
     }
     
+    function continueProcessing() {
+      // ログコンテンツを非表示、メインコンテンツを表示
+      document.getElementById('log-content').style.display = 'none';
+      document.getElementById('main-content').style.display = 'block';
+      
+      // ボタンを非表示
+      document.getElementById('continue-btn').style.display = 'none';
+      document.getElementById('close-btn').style.display = 'none';
+      
+      // クライアントリストを再読み込み
+      populateClientList();
+    }
+    
     function getLog() {
       google.script.run.withSuccessHandler(updateLog).getExecutionLog();
     }
@@ -416,6 +430,7 @@
     function onScriptSuccess() {
       clearInterval(logInterval);
       getLog();
+      document.getElementById('continue-btn').style.display = 'inline-block';
       document.getElementById('close-btn').style.display = 'inline-block';
     }
     
@@ -423,6 +438,7 @@
       clearInterval(logInterval);
       const logArea = document.getElementById('log-area');
       logArea.textContent += `\n\nエラー: ${error.message || error.toString()}`;
+      document.getElementById('continue-btn').style.display = 'inline-block';
       document.getElementById('close-btn').style.display = 'inline-block';
     }
     
