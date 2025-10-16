@@ -2,6 +2,10 @@
 
 このプロジェクトでGemini APIをライブラリ経由で安全に使用する方法を説明します。
 
+## 📊 対象スプレッドシート
+
+https://docs.google.com/spreadsheets/d/15p1uQsfIz7WR6k_0yjLW9EqMJXTIgBBWaSRZXitjmsA/edit?gid=0#gid=0
+
 ## 🔒 セキュリティアーキテクチャ
 
 ```
